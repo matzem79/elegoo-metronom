@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0a0f1c">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Takt">
+  <title>Takt · Metronom &amp; Stimmgerät</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <link rel="stylesheet" href="./app.css">
+</head>
+<body>
+  <main class="stage">
+    <canvas id="lcd" aria-label="Metronom und Stimmgerät"></canvas>
+    <div id="micBanner" class="mic-banner hidden" role="button" tabindex="0">
+      Mikrofon für Stimmgerät freigeben — hier tippen
+    </div>
+  </main>
+
+  <div id="rotateHint" class="rotate-overlay" aria-live="polite">
+    <div class="rotate-card">
+      <div class="phone-icon" aria-hidden="true"></div>
+      <p class="rotate-title">Bitte Handy quer drehen</p>
+      <p class="rotate-sub">Für die beste Darstellung von Schlagzeuger, Dirigent &amp; Einweiser.</p>
+      <button id="dismissRotate" class="ghost-btn" type="button">Trotzdem hochkant öffnen</button>
+    </div>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
