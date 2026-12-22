@@ -55,9 +55,15 @@
     { num: 2,  den: 2, label: '2/2',  desc: 'Alla breve', group: 0, sec: 0, pat: '2'  },
     { num: 1,  den: 4, label: '1/4',  desc: 'Puls',       group: 0, sec: 0, pat: '1'  },
   ];
-  const KIT_NAMES  = ['Holzblock', 'Schlagzeug', 'Klick'];
-  const VOL_NAMES  = ['Leise', 'Mittel', 'Laut'];
-  const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  const KIT_NAMES     = ['Holzblock', 'Schlagzeug', 'Klick'];
+  const VOL_NAMES     = ['Leise', 'Mittel', 'Laut'];
+  const NOTE_NAMES_DE  = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','H'];
+  const NOTE_NAMES_SOL = ['Do','Do#','Re','Re#','Mi','Fa','Fa#','Sol','Sol#','La','La#','Si'];
+  const NOTE_SYS_NAMES = ['C D E H', 'Do Re Mi'];
+  function noteName(idx) {
+    const i = ((idx % 12) + 12) % 12;
+    return cfg.noteSys === 1 ? NOTE_NAMES_SOL[i] : NOTE_NAMES_DE[i];
+  }
 
   const STORE_KEY = 'takt_pwa_cfg_v1';
   const cfg = {
@@ -72,6 +78,7 @@
     keepAwake: true,
     a4Hz: 440,
     tunerView: 1,   // 0 = Nadel, 1 = Einweiser
+    noteSys: 0,     // 0 = Deutsch (C D E H), 1 = Do Re Mi
   };
 
   function loadCfg() {
@@ -90,6 +97,7 @@
       if (typeof obj.keepAwake === 'boolean') cfg.keepAwake = obj.keepAwake;
       if (typeof obj.a4Hz === 'number') cfg.a4Hz = Math.max(430, Math.min(450, Math.round(obj.a4Hz)));
       if (obj.tunerView === 0 || obj.tunerView === 1) cfg.tunerView = obj.tunerView;
+      if (obj.noteSys === 0 || obj.noteSys === 1) cfg.noteSys = obj.noteSys;
     } catch (_) {}
   }
   function saveCfg() {
@@ -1142,9 +1150,9 @@
     const rows = [
       ['Klang',               KIT_NAMES[cfg.soundKit],      '#ffe082'],
       ['Lautstärke',          VOL_NAMES[cfg.volume],        '#a5f3fc'],
+      ['Notennamen',          NOTE_SYS_NAMES[cfg.noteSys],  '#10b981'],
       ['Dirigenten-Spur',     cfg.showGuide ? 'AN' : 'AUS', cfg.showGuide ? '#a5f3fc' : '#8495b0'],
       ['Display wach halten', cfg.keepAwake ? 'AN' : 'AUS', cfg.keepAwake ? '#10b981' : '#8495b0'],
-      ['Vollbild',            document.fullscreenElement ? 'BEENDEN' : 'AKTIVIEREN', '#f1f5f9'],
     ];
     rows.forEach(([lbl, val, col], idx) => {
       const y = 40 + idx * 35;
@@ -1305,25 +1313,33 @@
     ctx.restore();
     rrect(4, 30, 204, 168, 10, null, inTune ? '#10b981' : (tunerRefTone ? '#fbb424' : '#304262'));
 
-    // Right Info Column
+    // Right Info Column (tap Note Card to toggle C D E H <-> Do Re Mi)
     rrect(212, 30, 104, 56, 9, '#141d30', inTune ? '#10b981' : '#304262');
+    ctx.font = 'bold 8.5px sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+    ctx.fillStyle = '#64748b'; ctx.fillText(cfg.noteSys === 1 ? 'Do⇄H' : 'H⇄Do', 311, 34);
     ctx.textBaseline = 'middle';
     if (tunerRefTone) {
-      ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe082'; ctx.fillText('A4', 264, 58);
+      ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe082';
+      ctx.fillText(cfg.noteSys === 1 ? 'La4' : 'A4', 264, 60);
     } else if (hasNote) {
-      const nm = NOTE_NAMES[tunerState.noteIdx];
-      ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = stateCol; ctx.fillText(nm, 257, 59);
-      ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#f1f5f9';
-      ctx.fillText(String(tunerState.octave), 264 + (nm.length > 1 ? 15 : 8), 63);
+      const nm = noteName(tunerState.noteIdx);
+      const oct = String(tunerState.octave);
+      const fs = nm.length >= 4 ? 20 : (nm.length === 3 ? 23 : 28);
+      ctx.font = `bold ${fs}px sans-serif`;
+      const nmW = ctx.measureText(nm).width;
+      const sx = 264 - (nmW + 10) / 2;
+      ctx.textAlign = 'left'; ctx.fillStyle = stateCol; ctx.fillText(nm, sx, 60);
+      ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#f1f5f9';
+      ctx.fillText(oct, sx + nmW + 2, 64);
     } else {
-      ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#485874'; ctx.fillText('--', 264, 58);
+      ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#485874'; ctx.fillText('--', 264, 60);
     }
 
     const stBg = tunerRefTone ? '#734a0e' : !hasNote ? '#0e1524' : inTune ? '#0e6046' : (isFlat ? '#12586c' : '#872024');
     const stBd = tunerRefTone ? '#fbb424' : !hasNote ? '#304262' : inTune ? '#10b981' : (isFlat ? '#22d3ee' : '#ef4444');
     rrect(212, 90, 104, 34, 8, stBg, stBd);
     ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = (hasNote || tunerRefTone) ? '#f1f5f9' : '#8495b0';
-    ctx.fillText(tunerRefTone ? 'TON A4' : !hasNote ? (micActive ? 'HÖRE ZU' : 'MIKRO AUS') : inTune ? 'RICHTIG!' : (isFlat ? 'ZU TIEF ▲' : 'ZU HOCH ▼'), 264, 107);
+    ctx.fillText(tunerRefTone ? (cfg.noteSys === 1 ? 'TON La4' : 'TON A4') : !hasNote ? (micActive ? 'HÖRE ZU' : 'MIKRO AUS') : inTune ? 'RICHTIG!' : (isFlat ? 'ZU TIEF ▲' : 'ZU HOCH ▼'), 264, 107);
 
     rrect(212, 128, 104, 32, 8, '#141d30', '#304262');
     ctx.font = 'bold 12px sans-serif'; ctx.fillStyle = (hasNote || tunerRefTone) ? '#f1f5f9' : '#485874';
@@ -1356,7 +1372,8 @@
     rrect(232, 2, 84, 25, 8, tunerRefTone ? '#734a0e' : '#1e2c46', tunerRefTone ? '#fbb424' : '#304262');
     ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
     ctx.fillStyle = tunerRefTone ? '#ffe082' : '#f1f5f9';
-    ctx.fillText(tunerRefTone ? '🔊 TON A4' : '🔇 TON A4', 274, 15);
+    const refLbl = cfg.noteSys === 1 ? 'TON La4' : 'TON A4';
+    ctx.fillText(tunerRefTone ? `🔊 ${refLbl}` : `🔇 ${refLbl}`, 274, 15);
 
     if (isMarsh) {
       drawMarshallerTuner(now);
@@ -1387,15 +1404,24 @@
         ctx.beginPath(); ctx.arc(CX + sn * (R_OUT - 3), CY - cs * (R_OUT - 3), 3, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
       }
 
+      // Note-System quick toggle badge (top-right inside gauge: x=254..310, y=37..55)
+      rrect(254, 37, 56, 18, 6, '#1e2c46', '#304262');
+      ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#a5f3fc';
+      ctx.fillText(cfg.noteSys === 1 ? 'Do ⇄ H' : 'H ⇄ Do', 282, 46);
+
       if (tunerRefTone) {
-        ctx.font = 'bold 28px sans-serif'; ctx.fillStyle = '#ffe082'; ctx.fillText('A4', CX, 122);
+        ctx.font = 'bold 28px sans-serif'; ctx.fillStyle = '#ffe082';
+        ctx.fillText(cfg.noteSys === 1 ? 'La4' : 'A4', CX, 122);
         ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = '#f1f5f9'; ctx.fillText(`Referenzton  ${cfg.a4Hz} Hz`, CX, 156);
-        ctx.font = '9px sans-serif'; ctx.fillStyle = '#8495b0'; ctx.fillText('Mikrofon pausiert (TON A4 zum Stoppen)', CX, 180);
+        ctx.font = '9px sans-serif'; ctx.fillStyle = '#8495b0'; ctx.fillText('Mikrofon pausiert (TON zum Stoppen)', CX, 180);
       } else if (hasNote) {
-        const nm = NOTE_NAMES[tunerState.noteIdx];
-        ctx.font = 'bold 30px sans-serif'; ctx.fillStyle = stateCol; ctx.fillText(nm, CX - 8, 122);
-        ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#f1f5f9';
-        ctx.fillText(String(tunerState.octave), CX + (nm.length > 1 ? 16 : 8), 126);
+        const nm = noteName(tunerState.noteIdx);
+        ctx.font = 'bold 30px sans-serif';
+        const nmW = ctx.measureText(nm).width;
+        const sx = CX - (nmW + 12) / 2;
+        ctx.textAlign = 'left'; ctx.fillStyle = stateCol; ctx.fillText(nm, sx, 122);
+        ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = '#f1f5f9';
+        ctx.fillText(String(tunerState.octave), sx + nmW + 3, 126);
         ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = tunerState.inTune ? '#10b981' : '#f1f5f9';
         const ctTxt = tunerState.inTune ? 'RICHTIG!' : `${tunerState.cents >= 0 ? '+' : ''}${Math.round(tunerState.cents)} ct`;
@@ -1484,16 +1510,18 @@
         cfg.volume = (cfg.volume + 1) % 3; saveCfg();
         if (cfg.soundOn) scheduleBeatAudio(actx.currentTime, true);
       } else if (inRect(x, y, 6, 108, 308, 34)) {
-        cfg.showGuide = !cfg.showGuide; saveCfg();
+        cfg.noteSys ^= 1; saveCfg(); playUiClick();
       } else if (inRect(x, y, 6, 143, 308, 34)) {
-        cfg.keepAwake = !cfg.keepAwake; saveCfg(); updateWakeLock();
+        cfg.showGuide = !cfg.showGuide; saveCfg();
       } else if (inRect(x, y, 6, 178, 308, 34)) {
-        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-        else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+        cfg.keepAwake = !cfg.keepAwake; saveCfg(); updateWakeLock();
       }
     } else if (uiScreen === 3) {
       if (inRect(x, y, 0, 0, 84, 32)) {
         leaveTuner(); playUiClick();
+      } else if ((cfg.tunerView === 1 && inRect(x, y, 212, 30, 104, 58)) ||
+                 (cfg.tunerView === 0 && inRect(x, y, 250, 32, 66, 30))) {
+        cfg.noteSys ^= 1; saveCfg(); playUiClick();
       } else if (inRect(x, y, 85, 0, 144, 32) || inRect(x, y, 4, 32, 312, 166)) {
         cfg.tunerView ^= 1; saveCfg(); playUiClick();
       } else if (inRect(x, y, 229, 0, 91, 32)) {

@@ -20,9 +20,17 @@ static constexpr int      TUNER_WIN    = 512;     // YIN integration window
 static constexpr int      TUNER_MINLAG = 8;       // 1500 Hz (F#6)
 static constexpr int      TUNER_MAXLAG = 240;     //   50 Hz (G1)
 
-static const char* const NOTE_NAMES[12] = {
-  "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"
+static const char* const NOTE_NAMES_DE[12] = {
+  "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "H"
 };
+static const char* const NOTE_NAMES_SOL[12] = {
+  "Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"
+};
+
+inline const char* noteNameFor(uint8_t noteIdx, uint8_t noteSys) {
+  noteIdx %= 12;
+  return (noteSys == NOTES_SOLFEGE) ? NOTE_NAMES_SOL[noteIdx] : NOTE_NAMES_DE[noteIdx];
+}
 
 struct TunerResult {
   bool     active;        // true when a valid note is locked (or briefly held)

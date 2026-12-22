@@ -1,4 +1,4 @@
-const CACHE_NAME = 'takt-pwa-v2';
+const CACHE_NAME = 'takt-pwa-v3';
 const ASSETS = [
   './',
   './index.html',

@@ -144,6 +144,13 @@ enum TunerView : uint8_t {
   TUNER_MARSHALLER = 1
 };
 
+enum NoteSystem : uint8_t {
+  NOTES_DE = 0,      // C, C#, D, D#, E, F, F#, G, G#, A, A#, H
+  NOTES_SOLFEGE = 1  // Do, Do#, Re, Re#, Mi, Fa, Fa#, Sol, Sol#, La, La#, Si
+};
+
+static const char* const NOTE_SYS_NAMES[2] = { "C D E H", "Do Re Mi" };
+
 enum SoundKit : uint8_t {
   KIT_WOOD = 0,
   KIT_DRUMS = 1,
@@ -170,6 +177,7 @@ struct MetroSettings {
   bool     showGuide  = true;  // Dirigenten-Spur anzeigen
   uint16_t a4Hz       = 440;   // Kammerton A4 (430..450 Hz)
   uint8_t  tunerView  = TUNER_MARSHALLER; // 0 = Nadel, 1 = Einweiser
+  uint8_t  noteSys    = NOTES_DE;         // 0 = Deutsch (H), 1 = Do Re Mi
 };
 
 inline const char* tempoItalian(uint16_t bpm) {

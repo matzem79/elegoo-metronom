@@ -75,6 +75,7 @@ static void settingsLoad() {
   cfg.showGuide  = mPrefs.getBool("gd", true);
   cfg.a4Hz       = constrain(mPrefs.getUShort("a4", 440), A4_MIN, A4_MAX);
   cfg.tunerView  = min<uint8_t>(mPrefs.getUChar("tview", TUNER_MARSHALLER), 1);
+  cfg.noteSys    = min<uint8_t>(mPrefs.getUChar("nsys", NOTES_DE), 1);
 }
 
 static void settingsMarkDirty() {
@@ -96,6 +97,7 @@ static void settingsSaveNow() {
   mPrefs.putBool("gd",     cfg.showGuide);
   mPrefs.putUShort("a4",   cfg.a4Hz);
   mPrefs.putUChar("tview", cfg.tunerView);
+  mPrefs.putUChar("nsys",  cfg.noteSys);
 }
 
 // ═══ Metronome Engine ═══════════════════════════════════════════════════════
@@ -379,10 +381,9 @@ static void onTouchDown(int x, int y, uint32_t nowMs) {
       uiDrawSettingsOverlay(cfg);
       return;
     }
-    // Row 2: RGB-LED Flash
+    // Row 2: Note naming system (C D E H <-> Do Re Mi)
     if (inRect(x, y, 6, 102, 308, 32)) {
-      cfg.ledFlash = !cfg.ledFlash;
-      if (!cfg.ledFlash) boardLed(0, 0, 0);
+      cfg.noteSys = (cfg.noteSys == NOTES_DE) ? NOTES_SOLFEGE : NOTES_DE;
       settingsMarkDirty();
       uiDrawSettingsOverlay(cfg);
       return;
@@ -394,9 +395,17 @@ static void onTouchDown(int x, int y, uint32_t nowMs) {
       uiDrawSettingsOverlay(cfg);
       return;
     }
-    // Row 4: Backlight brightness
+    // Row 4: Backlight brightness (cycles 25/50/75/100%, long/5th step toggles RGB LED)
     if (inRect(x, y, 6, 168, 308, 32)) {
-      cfg.brightness = (cfg.brightness + 1) % 4;
+      if (cfg.ledFlash && cfg.brightness == 3) {
+        cfg.ledFlash = false;
+        boardLed(0, 0, 0);
+      } else if (!cfg.ledFlash) {
+        cfg.ledFlash = true;
+        cfg.brightness = 0;
+      } else {
+        cfg.brightness = (cfg.brightness + 1) % 4;
+      }
       boardBlWrite(BRIGHT_VALS[cfg.brightness]);
       settingsMarkDirty();
       uiDrawSettingsOverlay(cfg);
@@ -418,6 +427,18 @@ static void onTouchDown(int x, int y, uint32_t nowMs) {
     // Top-left [< METRO]
     if (inRect(x, y, 0, 0, 84, 32)) {
       leaveTuner();
+      return;
+    }
+    // Note-System quick toggle inside Tuner:
+    //  - Marshaller mode: tap right Note Card (x=212..316, y=30..88)
+    //  - Needle mode: tap top-right [H<>Do] badge inside gauge (x=250..314, y=32..60)
+    if ((cfg.tunerView == TUNER_MARSHALLER && inRect(x, y, CTRL_X, 30, CTRL_W, 58)) ||
+        (cfg.tunerView == TUNER_NEEDLE && inRect(x, y, 250, 32, 66, 30))) {
+      cfg.noteSys = (cfg.noteSys == NOTES_DE) ? NOTES_SOLFEGE : NOTES_DE;
+      settingsMarkDirty();
+      TunerResult tr = tunerGetResult();
+      uiDrawTunerTop(cfg, tunerRefTone);
+      uiDrawTunerContent(cfg, tr, tunerRefTone, nowMs);
       return;
     }
     // Top-center [NADEL <>] / [EINWEISER <>] pill OR tapping the center stage toggles view!
@@ -491,6 +512,10 @@ static void pollSerial() {
       if (uiScreen == UI_TUNER) leaveTuner(); else enterTuner();
     } else if (!strcmp(cmd, "tview") && a1) {
       cfg.tunerView = atoi(a1) ? TUNER_MARSHALLER : TUNER_NEEDLE;
+      settingsMarkDirty();
+      if (uiScreen == UI_TUNER) uiDrawTunerAll(cfg, tunerGetResult(), tunerRefTone, millis());
+    } else if (!strcmp(cmd, "notes") && a1) {
+      cfg.noteSys = atoi(a1) ? NOTES_SOLFEGE : NOTES_DE;
       settingsMarkDirty();
       if (uiScreen == UI_TUNER) uiDrawTunerAll(cfg, tunerGetResult(), tunerRefTone, millis());
     } else if (!strcmp(cmd, "a4") && a1) {

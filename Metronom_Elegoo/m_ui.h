@@ -411,9 +411,9 @@ void uiDrawSettingsOverlay(const MetroSettings& cfg) {
 
   drawRow(0, "Klang",           KIT_NAMES[cfg.soundKit],          COL_ACCENT_HOT);
   drawRow(1, "Lautstaerke",     VOL_NAMES[cfg.volume],            COL_BEAT_HOT);
-  drawRow(2, "RGB-LED Blitz",   cfg.ledFlash ? "AN" : "AUS",      cfg.ledFlash ? COL_GREEN : COL_MUTED);
+  drawRow(2, "Notennamen",      NOTE_SYS_NAMES[cfg.noteSys],      COL_GREEN);
   drawRow(3, "Dirigenten-Spur", cfg.showGuide ? "AN" : "AUS",     cfg.showGuide ? COL_BEAT_HOT : COL_MUTED);
-  drawRow(4, "Helligkeit",      BRIGHT_NAMES[cfg.brightness],     COL_TEXT);
+  drawRow(4, "Helligk. / LED",  cfg.ledFlash ? BRIGHT_NAMES[cfg.brightness] : "LED AUS", COL_TEXT);
 
   // Row 5 (y = 203..235): Two utility buttons
   sprBar.fillSprite(COL_BG);
@@ -459,7 +459,7 @@ void uiDrawTunerTop(const MetroSettings& cfg, bool refToneOn) {
   sprBar.setTextColor(mBd, mBg);
   sprBar.drawString("<>", 220, 15);
 
-  // Reference Tone A4 button (x = 232..316, y = 2..27)
+  // Reference Tone A4 / La4 button (x = 232..316, y = 2..27)
   uint16_t tBg = refToneOn ? COL_ACCENT_DARK : COL_PANEL_HI;
   uint16_t tBd = refToneOn ? COL_ACCENT      : COL_BORDER;
   sprBar.fillSmoothRoundRect(232, 2, 84, 25, 8, tBg, COL_BG);
@@ -468,7 +468,7 @@ void uiDrawTunerTop(const MetroSettings& cfg, bool refToneOn) {
   sprBar.setTextFont(1);
   sprBar.setTextDatum(ML_DATUM);
   sprBar.setTextColor(refToneOn ? COL_ACCENT_HOT : COL_TEXT, tBg);
-  sprBar.drawString("TON A4", 260, 15);
+  sprBar.drawString(cfg.noteSys == NOTES_SOLFEGE ? "TON La4" : "TON A4", 260, 15);
 
   boardPushSpriteSub(sprBar, 0, 0, SCREEN_W, 30);
 }
@@ -546,13 +546,24 @@ void uiDrawTunerGauge(const MetroSettings& cfg, const TunerResult& tr, bool refT
       }
     }
 
+    // Compact Note-System toggle badge (top-right inside gauge card: y=37..55, x=254..310)
+    if (by <= 60) {
+      int py = 37 - by;
+      sprBar.fillSmoothRoundRect(254, py, 56, 18, 6, COL_PANEL_HI, COL_PANEL);
+      sprBar.drawRoundRect(254, py, 56, 18, 6, COL_BORDER);
+      sprBar.setTextFont(1);
+      sprBar.setTextDatum(MC_DATUM);
+      sprBar.setTextColor(COL_BEAT_HOT, COL_PANEL_HI);
+      sprBar.drawString(cfg.noteSys == NOTES_SOLFEGE ? "Do<>H" : "H<>Do", 282, py + 9);
+    }
+
     // ── Center Note Display & Readouts ──
     if (refToneOn) {
       // Pure Reference Sine Tone active!
       sprBar.setTextFont(4);
       sprBar.setTextDatum(MC_DATUM);
       sprBar.setTextColor(COL_ACCENT_HOT, COL_PANEL);
-      sprBar.drawString("A4", CX, 122 - by);
+      sprBar.drawString(cfg.noteSys == NOTES_SOLFEGE ? "La4" : "A4", CX, 122 - by);
 
       char rBuf[32];
       snprintf(rBuf, sizeof rBuf, "Referenzton  %u Hz", (unsigned)cfg.a4Hz);
@@ -562,21 +573,23 @@ void uiDrawTunerGauge(const MetroSettings& cfg, const TunerResult& tr, bool refT
 
       sprBar.setTextFont(1);
       sprBar.setTextColor(COL_MUTED, COL_PANEL);
-      sprBar.drawString("Mikrofon pausiert (TON A4 zum Stoppen)", CX, 180 - by);
+      sprBar.drawString("Mikrofon pausiert (TON zum Stoppen)", CX, 180 - by);
     } else if (hasNote) {
-      // Big Note Name + Octave
-      const char* nName = NOTE_NAMES[tr.noteIdx];
+      // Big Note Name + Octave (properly centered for both "H" and "Sol#")
+      const char* nName = noteNameFor(tr.noteIdx, cfg.noteSys);
+      int nW = sprBar.textWidth(nName, 4);
+      int startX = CX - (nW + 12) / 2;
       sprBar.setTextFont(4);
-      sprBar.setTextDatum(MC_DATUM);
+      sprBar.setTextDatum(ML_DATUM);
       sprBar.setTextColor(stateCol, COL_PANEL);
-      sprBar.drawString(nName, CX - 8, 122 - by);
+      sprBar.drawString(nName, startX, 122 - by);
 
       char octBuf[4];
       snprintf(octBuf, sizeof octBuf, "%d", (int)tr.octave);
       sprBar.setTextFont(2);
       sprBar.setTextDatum(ML_DATUM);
       sprBar.setTextColor(COL_TEXT, COL_PANEL);
-      sprBar.drawString(octBuf, CX + (strlen(nName) > 1 ? 16 : 8), 126 - by);
+      sprBar.drawString(octBuf, startX + nW + 3, 126 - by);
 
       // Frequency + Cents status pill
       char fBuf[36];
@@ -668,35 +681,44 @@ void uiDrawTunerMarshallerInfo(const MetroSettings& cfg, const TunerResult& tr, 
                     : tr.inTune ? COL_GREEN
                     : (isFlat ? COL_BEAT_HOT : COL_CORAL);
 
-  // Card 1: Big Note Name + Octave (y = 30..86, h = 56 in 2x 28-px halves)
+  // Card 1: Big Note Name + Octave (y = 30..86, h = 56 in 2x 28-px halves; tap to toggle H/Do)
   for (int half = 0; half < 2; half++) {
     int hy = half * 28;
     sprBar.fillSprite(COL_BG);
     sprBar.fillSmoothRoundRect(0, -hy, CTRL_W, 56, 9, COL_PANEL, COL_BG);
     sprBar.drawRoundRect(0, -hy, CTRL_W, 56, 9, (hasNote && tr.inTune) ? COL_GREEN : COL_BORDER);
 
+    // Subtle top-right H/Do toggle hint inside note card
+    sprBar.setTextFont(1);
+    sprBar.setTextDatum(TR_DATUM);
+    sprBar.setTextColor(COL_DIM, COL_PANEL);
+    sprBar.drawString(cfg.noteSys == NOTES_SOLFEGE ? "Do" : "H", CTRL_W - 6, 4 - hy);
+
     if (refToneOn) {
       sprBar.setTextFont(4);
       sprBar.setTextDatum(MC_DATUM);
       sprBar.setTextColor(COL_ACCENT_HOT, COL_PANEL);
-      sprBar.drawString("A4", CTRL_W / 2, 28 - hy);
+      sprBar.drawString(cfg.noteSys == NOTES_SOLFEGE ? "La4" : "A4", CTRL_W / 2, 31 - hy);
     } else if (hasNote) {
-      const char* nm = NOTE_NAMES[tr.noteIdx];
-      sprBar.setTextFont(4);
-      sprBar.setTextDatum(MC_DATUM);
+      const char* nm = noteNameFor(tr.noteIdx, cfg.noteSys);
+      uint8_t nFont = (sprBar.textWidth(nm, 4) <= 72) ? 4 : 2;
+      int nW = sprBar.textWidth(nm, nFont);
+      int startX = (CTRL_W - (nW + 10)) / 2;
+      sprBar.setTextFont(nFont);
+      sprBar.setTextDatum(ML_DATUM);
       sprBar.setTextColor(stateCol, COL_PANEL);
-      sprBar.drawString(nm, CTRL_W / 2 - 7, 29 - hy);
+      sprBar.drawString(nm, startX, 31 - hy);
 
       char ob[4]; snprintf(ob, sizeof ob, "%d", (int)tr.octave);
       sprBar.setTextFont(2);
       sprBar.setTextDatum(ML_DATUM);
       sprBar.setTextColor(COL_TEXT, COL_PANEL);
-      sprBar.drawString(ob, CTRL_W / 2 + (strlen(nm) > 1 ? 15 : 8), 33 - hy);
+      sprBar.drawString(ob, startX + nW + 2, 34 - hy);
     } else {
       sprBar.setTextFont(4);
       sprBar.setTextDatum(MC_DATUM);
       sprBar.setTextColor(COL_DIM, COL_PANEL);
-      sprBar.drawString("--", CTRL_W / 2, 28 - hy);
+      sprBar.drawString("--", CTRL_W / 2, 30 - hy);
     }
     boardPushSpriteSub(sprBar, CTRL_X, 30 + hy, CTRL_W, 28);
   }
@@ -716,7 +738,7 @@ void uiDrawTunerMarshallerInfo(const MetroSettings& cfg, const TunerResult& tr, 
   sprBar.setTextFont(2);
   sprBar.setTextDatum(MC_DATUM);
   sprBar.setTextColor(hasNote || refToneOn ? COL_TEXT : COL_MUTED, stBg);
-  const char* stTxt = refToneOn ? "TON A4"
+  const char* stTxt = refToneOn ? (cfg.noteSys == NOTES_SOLFEGE ? "TON La4" : "TON A4")
                     : !hasNote  ? "BEREIT"
                     : tr.inTune ? "RICHTIG!"
                     : (isFlat ? "ZU TIEF" : "ZU HOCH");

@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metronom &amp; Stimmgerät — Druckbare Kurzanleitung</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body {
+    margin: 0;
+    background: #eef2f7;
+    color: #0f172a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.45;
+  }
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: #0f172a;
+    color: #f8fafc;
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  }
+  .toolbar span {
+    font-size: 13.5px;
+    color: #cbd5e1;
+  }
+  .print-btn {
+    background: #10b981;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .print-btn:hover { background: #059669; }
+
+  .sheet {
+    width: 210mm;
+    min-height: 297mm;
+    margin: 18px auto;
+    background: #ffffff;
+    padding: 10mm 12mm;
+    box-shadow: 0 12px 36px rgba(15, 23, 42, 0.14);
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4.2mm;
+  }
+
+  /* Header */
+  .hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 11px 16px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #0f172a 0%, #1e2d4d 100%);
+    color: #f8fafc;
+  }
+  .hero-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .app-icon {
+    width: 58px;
+    height: 58px;
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    flex-shrink: 0;
+  }
+  .hero h1 {
+    margin: 0 0 2px;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .hero p {
+    margin: 0;
+    font-size: 11.5px;
+    color: #cbd5e1;
+  }
+  .hero-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(34, 211, 238, 0.16);
+    border: 1px solid rgba(34, 211, 238, 0.45);
+    color: #a5f3fc;
+    white-space: nowrap;
+  }
+
+  /* QR + Install Box */
+  .qr-section {
+    display: grid;
+    grid-template-columns: 45mm 1fr;
+    gap: 6mm;
+    align-items: center;
+    border: 2px solid #cbd5e1;
+    border-radius: 14px;
+    padding: 4mm 5.5mm;
+    background: #f8fafc;
+  }
+  .qr-box {
+    text-align: center;
+  }
+  .qr-box img {
+    width: 40mm;
+    height: 40mm;
+    display: block;
+    margin: 0 auto 3px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+  }
+  .qr-url {
+    font-size: 7.4px;
+    font-weight: 700;
+    color: #334155;
+    white-space: nowrap;
+  }
+  .install-steps h2 {
+    margin: 0 0 6px;
+    font-size: 15px;
+    color: #0f172a;
+  }
+  .os-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .os-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+  .os-card h3 {
+    margin: 0 0 4px;
+    font-size: 12px;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .os-card ol {
+    margin: 0;
+    padding-left: 16px;
+  }
+  .os-card li {
+    margin-bottom: 2.5px;
+    color: #334155;
+  }
+  .tip-bar {
+    margin-top: 7px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: #fef3c7;
+    border: 1px solid #f59e0b;
+    font-size: 10.5px;
+    color: #78350f;
+  }
+
+  /* Feature Columns */
+  .cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4.5mm;
+  }
+  .card {
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 9px 11px;
+    background: #ffffff;
+  }
+  .card h2 {
+    margin: 0 0 6px;
+    font-size: 13.5px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding-bottom: 4px;
+    border-bottom: 2px solid #e2e8f0;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .dot-gold  { background: #f59e0b; }
+  .dot-green { background: #10b981; }
+  .dot-cyan  { background: #06b6d4; }
+  .card ul {
+    margin: 0;
+    padding-left: 15px;
+    font-size: 10.6px;
+    color: #334155;
+    line-height: 1.38;
+  }
+  .card li {
+    margin-bottom: 3.5px;
+  }
+  .card li strong {
+    color: #0f172a;
+  }
+
+  /* Quick Reference Buttons Table */
+  .ref-box {
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 8px 11px;
+    background: #f8fafc;
+  }
+  .ref-box h2 {
+    margin: 0 0 5px;
+    font-size: 12.8px;
+    color: #0f172a;
+  }
+  .ref-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    font-size: 10px;
+    line-height: 1.32;
+  }
+  .ref-item {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 5px 7px;
+  }
+  .pill {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: #0f172a;
+    color: #f8fafc;
+    margin-bottom: 2px;
+  }
+  .pill-gold  { background: #b45309; }
+  .pill-green { background: #047857; }
+  .pill-cyan  { background: #0e7490; }
+
+  /* Marshaller Legend */
+  .signals {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .sig {
+    border-radius: 9px;
+    padding: 7px 9px;
+    font-size: 10.5px;
+    text-align: center;
+    border: 1px solid transparent;
+  }
+  .sig-low  { background: #ecfeff; border-color: #22d3ee; color: #164e63; }
+  .sig-ok   { background: #ecfdf5; border-color: #10b981; color: #064e3b; }
+  .sig-high { background: #fef2f2; border-color: #ef4444; color: #7f1d1d; }
+  .sig strong { display: block; font-size: 11.5px; margin-bottom: 1px; }
+
+  .footer {
+    margin-top: auto;
+    padding-top: 2.5mm;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    color: #64748b;
+  }
+
+  @media print {
+    body { background: #ffffff; }
+    .toolbar { display: none !important; }
+    .sheet {
+      width: auto;
+      min-height: auto;
+      margin: 0;
+      padding: 0;
+      box-shadow: none;
+      border-radius: 0;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <span>Druckansicht (DIN A4) — Metronom &amp; Stimmgerät Kurzanleitung</span>
+    <button class="print-btn" onclick="window.print()">Drucken / Als PDF speichern</button>
+  </div>
+
+  <article class="sheet">
+    <!-- Header -->
+    <header class="hero">
+      <div class="hero-left">
+        <img class="app-icon" src="./pwa/icon-512.png" alt="Metronom App-Icon (Dirigent)">
+        <div>
+          <h1>Metronom &amp; Stimmgerät</h1>
+          <p>Mit Schlagzeuger, Dirigent &amp; Flugzeug-Einweiser · Kostenlos &amp; offline auf dem Smartphone</p>
+        </div>
+      </div>
+      <span class="hero-badge">Querformat-App (PWA)</span>
+    </header>
+
+    <!-- QR + Installation -->
+    <section class="qr-section">
+      <div class="qr-box">
+        <img src="./qr_takt_pwa.png" alt="QR-Code zur Metronom Web-App">
+        <div class="qr-url">https://matzem79.github.io/elegoo-metronom/</div>
+      </div>
+      <div class="install-steps">
+        <h2>In 20 Sekunden auf dem Handy installieren</h2>
+        <div class="os-grid">
+          <div class="os-card">
+            <h3>iPhone (Safari)</h3>
+            <ol>
+              <li>QR-Code mit der Kamera scannen &amp; in <strong>Safari</strong> öffnen.</li>
+              <li>Unten auf <strong>Teilen</strong> (Quadrat mit Pfeil ↑) tippen.</li>
+              <li><strong>„Zum Home-Bildschirm“</strong> wählen &amp; auf <strong>Hinzufügen</strong> tippen.</li>
+            </ol>
+          </div>
+          <div class="os-card">
+            <h3>Android (Chrome)</h3>
+            <ol>
+              <li>QR-Code scannen &amp; in <strong>Chrome</strong> öffnen.</li>
+              <li>Oben rechts auf das <strong>Menü (⋮)</strong> tippen.</li>
+              <li><strong>„App installieren“</strong> oder <strong>„Zum Startbildschirm“</strong> wählen.</li>
+            </ol>
+          </div>
+        </div>
+        <div class="tip-bar">
+          <strong>Wichtige Tipps:</strong> Handy ins <strong>Querformat</strong> drehen. Beim <strong>iPhone</strong> muss der seitliche <strong>Stummschalter auf „Laut“</strong> stehen, damit der Metronom-Ton zu hören ist. Einmal geöffnet funktioniert die App auch <strong>komplett offline</strong> (z.&nbsp;B. im Probenraum).
+        </div>
+      </div>
+    </section>
+
+    <!-- Two Main Features -->
+    <section class="cols">
+      <div class="card">
+        <h2><span class="dot dot-gold"></span>1. Metronom-Modus</h2>
+        <ul>
+          <li><strong>Zwei animierte Männchen</strong> (durch Tippen auf die Figur oder oben links umschaltbar):
+            <br>• <strong>Schlagzeuger:</strong> Schlag <strong>1</strong> auf die linke rote Akzent-Trommel, alle übrigen Schläge auf die rechte Snare.
+            <br>• <strong>Dirigent:</strong> Klassische Dirigier-Schlagfiguren (auf die <strong>1</strong> immer gerade von oben nach unten) mit Taktstock-Leuchtspur.
+          </li>
+          <li><strong>10 Taktarten:</strong> <code>2/4</code>, <code>3/4</code>, <code>4/4</code>, <code>6/8</code>, <code>5/4</code>, <code>7/8</code>, <code>9/8</code>, <code>12/8</code>, <code>2/2</code>, <code>1/4</code> — einfach auf die Taktart (z.&nbsp;B. <strong>4/4</strong>) oder die untere <strong>Punkt-Leiste</strong> tippen.</li>
+          <li><strong>Tempo (30–240 BPM):</strong> Mit <strong>−</strong> und <strong>+</strong> (gedrückt halten für schnellen Durchlauf) oder im Rhythmus auf <strong>TAP</strong> bzw. die BPM-Zahl tippen.</li>
+          <li><strong>Ton &amp; Eins-Akzent:</strong> <strong>TON / AUS</strong> schaltet den Klang stumm; <strong>1! / 1</strong> schaltet den hervorgehobenen Ton auf die Eins an oder ab.</li>
+          <li><strong>Einstellungen (⚙):</strong> Klangset (<em>Holzblock, Schlagzeug, Klick</em>), Lautstärke, Notennamen &amp; Dirigenten-Hilfslinie.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2><span class="dot dot-green"></span>2. Stimmgerät-Modus</h2>
+        <ul>
+          <li>Oben auf <strong>STIMMGERÄT</strong> tippen und den <strong>Mikrofonzugriff erlauben</strong> (das Audio bleibt komplett lokal auf deinem Handy).</li>
+          <li><strong>Zwei Ansichten</strong> (durch Tippen auf die Mitte oder oben auf <strong>EINWEISER ⇄ NADEL</strong> umschaltbar):
+            <br>• <strong>Flugzeug-Einweiser:</strong> Winkt verspielt mit Leuchtstäben, ob der Ton höher, tiefer oder genau richtig ist.
+            <br>• <strong>Analog-Nadel:</strong> Klassische Cent-Skala (−50 bis +50 ct) mit Frequenz in Hz.
+          </li>
+          <li><strong>Notennamen umschaltbar:</strong> Standardmäßig deutsch (<strong>C, D, E, F, G, A, H</strong>) — per Tipp auf das <strong>Notenfeld (H⇄Do)</strong> oder unter <strong>⚙</strong> umschaltbar auf <strong>Do, Re, Mi, Fa, Sol, La, Si</strong>.</li>
+          <li><strong>Kammerton &amp; Referenzton:</strong> Unten rechts lässt sich <strong>A4 / La4 (430–450 Hz)</strong> verstellen; <strong>TON A4 / La4</strong> oben rechts spielt den reinen Stimmton über den Lautsprecher ab.</li>
+        </ul>
+        <div class="signals">
+          <div class="sig sig-low">
+            <strong>▲ ZU TIEF</strong>
+            Einweiser winkt nach oben (höher stimmen)
+          </div>
+          <div class="sig sig-ok">
+            <strong>✕ RICHTIG!</strong>
+            Grüne Stäbe über Kreuz (perfekt gestimmt)
+          </div>
+          <div class="sig sig-high">
+            <strong>▼ ZU HOCH</strong>
+            Einweiser drückt nach unten (tiefer stimmen)
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Button Legend -->
+    <section class="ref-box">
+      <h2>Kurzübersicht der wichtigsten Tasten</h2>
+      <div class="ref-grid">
+        <div class="ref-item">
+          <span class="pill">SCHLAGZEUG ⇄ DIRIGENT</span><br>
+          Männchen-Ansicht wechseln (auch per Tipp auf die Bühne)
+        </div>
+        <div class="ref-item">
+          <span class="pill pill-green">STIMMGERÄT / ◀ METRO</span><br>
+          Zwischen Metronom und chromatischem Stimmgerät wechseln
+        </div>
+        <div class="ref-item">
+          <span class="pill pill-cyan">4/4 &nbsp;·&nbsp; Punkt-Leiste</span><br>
+          Taktart-Auswahl öffnen; Punkte unten zeigen jeden Schlag
+        </div>
+        <div class="ref-item">
+          <span class="pill pill-gold">1! / 1 &nbsp;&amp;&nbsp; TON / AUS</span><br>
+          Eins-Akzent und Metronom-Ton unabhängig schalten
+        </div>
+        <div class="ref-item">
+          <span class="pill">H ⇄ Do</span><br>
+          Zwischen deutschen Noten (H) und Do-Re-Mi-Fa-Sol-La-Si wechseln
+        </div>
+        <div class="ref-item">
+          <span class="pill pill-gold">TON A4 / La4</span><br>
+          Reinen Stimmton (440 Hz, einstellbar) abspielen
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>Open-Source-Projekt (MIT): github.com/matzem79/elegoo-metronom</span>
+      <span>Läuft offline im Browser · Keine Werbung · Kein Tracking</span>
+    </footer>
+  </article>
+</body>
+</html>
