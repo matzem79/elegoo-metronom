@@ -1,6 +1,6 @@
 {
-  "name": "Takt · Metronom & Stimmgerät",
-  "short_name": "Takt",
+  "name": "Metronom",
+  "short_name": "Metronom",
   "description": "Metronom mit Schlagzeuger & Dirigent sowie chromatisches Stimmgerät mit Flugzeug-Einweiser.",
   "start_url": "./",
   "scope": "./",

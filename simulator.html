@@ -394,8 +394,12 @@
       micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
       const src = actx.createMediaStreamSource(micStream);
       micAnalyser = actx.createAnalyser();
-      micAnalyser.fftSize = 2048;
+      micAnalyser.fftSize = 4096;
+      const zeroGain = actx.createGain();
+      zeroGain.gain.value = 0;
       src.connect(micAnalyser);
+      micAnalyser.connect(zeroGain);
+      zeroGain.connect(actx.destination);
       micBuf = new Float32Array(micAnalyser.fftSize);
       micOn = true;
       micBtn.textContent = '🎤 Mikrofon aktiv (Stop)';
@@ -952,7 +956,7 @@
     rrect(212, 67, 50, 28, 7, '#1e2c46', '#304262');
     ctx.fillStyle = '#f1f5f9'; ctx.fillRect(230, 80, 14, 3);
     rrect(266, 67, 50, 28, 7, '#1e2c46', '#304262');
-    ctx.fillRect(284, 80, 14, 3); ctx.fillRect(290, 74, 3, 15);
+    ctx.fillStyle = '#f1f5f9'; ctx.fillRect(284, 80, 14, 3); ctx.fillRect(289.5, 74, 3, 15);
 
     // [Taktart] [TAP]
     rrect(212, 99, 52, 30, 7, '#1a2a48', '#22d3ee');
@@ -1394,7 +1398,7 @@
     }
 
     rrect(168, 206, 30, 26, 6, '#1e2c46', '#304262'); ctx.fillStyle = '#f1f5f9'; ctx.fillRect(178, 218, 10, 2);
-    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${cfg.a4Hz}Hz`, 239, 219);
+    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#f1f5f9'; ctx.fillText(`${cfg.a4Hz}Hz`, 239, 219);
     rrect(280, 206, 30, 26, 6, '#1e2c46', '#304262'); ctx.fillStyle = '#f1f5f9'; ctx.fillRect(290, 218, 10, 2); ctx.fillRect(294, 214, 2, 10);
   }
 

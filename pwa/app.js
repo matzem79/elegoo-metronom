@@ -20,11 +20,15 @@
     document.body.classList.add('allow-portrait');
   });
 
-  // ── HiDPI / Retina Canvas Sizing ──
-  let scaleX = 1, scaleY = 1;
+  // ── HiDPI / Retina Canvas Sizing (capped at 2x so iOS WebKit GPU never stalls) ──
+  let scaleX = 1, scaleY = 1, lastCssW = 0, lastCssH = 0;
   function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    if (rect.width < 10 || rect.height < 10) return;
+    if (Math.abs(rect.width - lastCssW) < 1 && Math.abs(rect.height - lastCssH) < 1) return;
+    lastCssW = rect.width;
+    lastCssH = rect.height;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const pw = Math.max(320, Math.round(rect.width * dpr));
     const ph = Math.max(240, Math.round(rect.height * dpr));
     if (canvas.width !== pw || canvas.height !== ph) {
@@ -35,7 +39,7 @@
     scaleY = canvas.height / LOGICAL_H;
   }
   window.addEventListener('resize', resizeCanvas);
-  window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+  window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 150));
   resizeCanvas();
 
   // ── Time Signatures & Constants ──
@@ -109,7 +113,19 @@
     } catch (_) {}
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') updateWakeLock();
+    if (document.visibilityState === 'visible') {
+      resizeCanvas();
+      updateWakeLock();
+      if (actx && actx.state !== 'running') actx.resume().catch(() => {});
+      if (running && actx) {
+        // Resync beat clock cleanly after iOS backgrounding (prevents freeze/catchup storm)
+        nextAudioTime = actx.currentTime + 0.04;
+        beatQueue.length = 0;
+      }
+      if (uiScreen === 3 && !tunerRefTone && !micActive) {
+        startMic();
+      }
+    }
   });
 
   // ── App State ──
@@ -132,7 +148,8 @@
   // Tuner State
   let tunerRefTone = false;
   let refOsc = null, refGain = null;
-  let micStream = null, micAnalyser = null, micBuf = null, micActive = false, micError = '';
+  let micStream = null, micSource = null, micAnalyser = null, micSilentGain = null, micBuf = null;
+  let micActive = false, micStarting = false, micError = '';
   const tunerHist = [0, 0, 0];
   let tunerHistIdx = 0, tunerLastMidi = -1, tunerLastLockMs = 0;
   let tunerState = { active: false, inTune: false, freqHz: 0, cents: 0, level: 0, noteIdx: 9, octave: 4 };
@@ -140,13 +157,18 @@
   const trail = [];
   const TRAIL_LEN = 22;
 
-  // ── Web Audio Engine (iOS & Android compatible) ──
+  // ── Web Audio Engine (iOS Safari & Android Chrome hardened) ──
   function ensureAudio() {
     if (!actx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       actx = new AC();
+      actx.onstatechange = () => {
+        if (actx && actx.state === 'interrupted') {
+          actx.resume().catch(() => {});
+        }
+      };
     }
-    if (actx.state === 'suspended') {
+    if (actx.state !== 'running') {
       actx.resume().catch(() => {});
     }
   }
@@ -236,15 +258,28 @@
 
   function schedulerTick() {
     if (!running || !actx) return;
+    if (actx.state !== 'running') {
+      actx.resume().catch(() => {});
+      return;
+    }
+    const now = actx.currentTime;
     const iv = 60.0 / cfg.bpm;
+    // Guard against stale clock after iOS background / permission popup (prevents oscillator storm & freeze!)
+    if (nextAudioTime < now - 0.15) {
+      nextAudioTime = now + 0.02;
+      beatQueue.length = 0;
+    }
     const ts = TIME_SIGS[cfg.tsIdx];
-    while (nextAudioTime < actx.currentTime + 0.09) {
+    let guard = 0;
+    while (nextAudioTime < now + 0.09 && guard < 4) {
       const b = nextSchedBeat % ts.num;
       scheduleBeatAudio(nextAudioTime, b === 0 && cfg.accentOn);
       beatQueue.push({ beat: b, time: nextAudioTime, next: nextAudioTime + iv });
       nextAudioTime += iv;
       nextSchedBeat = (b + 1) % ts.num;
+      guard++;
     }
+    if (beatQueue.length > 16) beatQueue.splice(0, beatQueue.length - 8);
   }
 
   function startMetro() {
@@ -325,22 +360,48 @@
   }
 
   async function startMic() {
-    if (micActive || tunerRefTone) return;
+    if (micActive || micStarting || tunerRefTone) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       micError = 'HTTPS erforderlich für Mikrofon';
       micBanner.textContent = micError;
       micBanner.classList.remove('hidden');
       return;
     }
+    micStarting = true;
     try {
       ensureAudio();
-      micStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-      });
-      const src = actx.createMediaStreamSource(micStream);
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+        });
+      } catch (_) {
+        // Fallback for iOS versions that reject strict audio constraints
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
+      if (uiScreen !== 3 || tunerRefTone) {
+        stream.getTracks().forEach((t) => t.stop());
+        micStarting = false;
+        return;
+      }
+      // Re-resume AudioContext AFTER iOS mic permission prompt (WebKit often suspends/interrupts it!)
+      ensureAudio();
+      if (actx.state !== 'running') {
+        try { await actx.resume(); } catch (_) {}
+      }
+      micStream = stream;
+      micSource = actx.createMediaStreamSource(micStream);
       micAnalyser = actx.createAnalyser();
       micAnalyser.fftSize = 4096;
-      src.connect(micAnalyser);
+      micAnalyser.smoothingTimeConstant = 0;
+      // CRITICAL iOS WebKit fix: AnalyserNode MUST connect to destination (via 0-gain)
+      // or Safari optimizes it out and getFloatTimeDomainData() returns all zeros!
+      micSilentGain = actx.createGain();
+      micSilentGain.gain.value = 0;
+      micSource.connect(micAnalyser);
+      micAnalyser.connect(micSilentGain);
+      micSilentGain.connect(actx.destination);
+
       micBuf = new Float32Array(micAnalyser.fftSize);
       micActive = true;
       micError = '';
@@ -350,16 +411,24 @@
       micError = 'Mikrofon freigeben — hier tippen';
       micBanner.textContent = micError;
       micBanner.classList.remove('hidden');
+    } finally {
+      micStarting = false;
     }
   }
 
   function stopMic() {
     micActive = false;
+    micStarting = false;
+    try { if (micSource) micSource.disconnect(); } catch (_) {}
+    try { if (micAnalyser) micAnalyser.disconnect(); } catch (_) {}
+    try { if (micSilentGain) micSilentGain.disconnect(); } catch (_) {}
+    micSource = null;
+    micAnalyser = null;
+    micSilentGain = null;
     if (micStream) {
       micStream.getTracks().forEach((t) => t.stop());
       micStream = null;
     }
-    micAnalyser = null;
     micBanner.classList.add('hidden');
   }
 
@@ -413,9 +482,9 @@
       ssq += ac * ac;
     }
     const rms = Math.sqrt(ssq / n);
-    if (rms < 0.008) return { freq: 0, rms };
+    if (rms < 0.0025) return { freq: 0, rms };
 
-    const W = 512;
+    const W = 384;
     const minLag = Math.max(8, Math.floor(effSr / 1480));
     const maxLag = Math.min(240, n - W - 2);
     yinD[0] = 1;
@@ -460,12 +529,15 @@
       tunerState.level *= 0.85;
       return;
     }
-    if (now - lastTunerEval < 38) return;
+    if (actx.state !== 'running') {
+      actx.resume().catch(() => {});
+    }
+    if (now - lastTunerEval < 55) return;
     lastTunerEval = now;
 
     micAnalyser.getFloatTimeDomainData(micBuf);
     const { freq, rms } = detectPitchMobile(micBuf, actx.sampleRate);
-    const lvl = Math.min(1, Math.max(0, (rms - 0.005) / 0.14));
+    const lvl = Math.min(1, Math.max(0, (rms - 0.001) / 0.075));
     tunerState.level = tunerState.level * 0.55 + lvl * 0.45;
 
     if (freq >= 52 && freq <= 1480) {
@@ -964,7 +1036,7 @@
     rrect(212, 67, 50, 28, 7, '#1e2c46', '#304262');
     ctx.fillStyle = '#f1f5f9'; ctx.fillRect(230, 80, 14, 3);
     rrect(266, 67, 50, 28, 7, '#1e2c46', '#304262');
-    ctx.fillRect(284, 80, 14, 3); ctx.fillRect(290, 74, 3, 15);
+    ctx.fillStyle = '#f1f5f9'; ctx.fillRect(284, 80, 14, 3); ctx.fillRect(289.5, 74, 3, 15);
 
     rrect(212, 99, 52, 30, 7, '#1a2a48', '#22d3ee');
     ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#a5f3fc';
@@ -1350,7 +1422,7 @@
     }
 
     rrect(168, 206, 30, 26, 6, '#1e2c46', '#304262'); ctx.fillStyle = '#f1f5f9'; ctx.fillRect(178, 218, 10, 2);
-    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${cfg.a4Hz}Hz`, 239, 219);
+    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#f1f5f9'; ctx.fillText(`${cfg.a4Hz}Hz`, 239, 219);
     rrect(280, 206, 30, 26, 6, '#1e2c46', '#304262'); ctx.fillStyle = '#f1f5f9'; ctx.fillRect(290, 218, 10, 2); ctx.fillRect(294, 214, 2, 10);
   }
 
@@ -1447,49 +1519,53 @@
 
   // ── Main Animation Loop ──
   function frame(now) {
-    // Advance visual beat from sample-accurate Web Audio queue
-    if (running && actx) {
-      const t = actx.currentTime;
-      while (beatQueue.length && beatQueue[0].time <= t) {
-        const ev = beatQueue.shift();
-        curBeat = ev.beat;
-        visBeatTime = ev.time;
-        visNextTime = ev.next;
+    try {
+      resizeCanvas();
+
+      // Advance visual beat from sample-accurate Web Audio queue
+      if (running && actx) {
+        const t = actx.currentTime;
+        while (beatQueue.length && beatQueue[0].time <= t) {
+          const ev = beatQueue.shift();
+          curBeat = ev.beat;
+          visBeatTime = ev.time;
+          visNextTime = ev.next;
+        }
       }
-    }
 
-    if (bpmHoldDir !== 0 && uiScreen === 0) {
-      const held = now - bpmHoldStart;
-      if (held > 360) {
-        const stepInt = held > 1150 ? 90 : 75;
-        const delta = held > 1150 ? bpmHoldDir * 5 : bpmHoldDir;
-        if (now - bpmHoldLast >= stepInt) { bpmHoldLast = now; setBpm(cfg.bpm + delta); }
+      if (bpmHoldDir !== 0 && uiScreen === 0) {
+        const held = now - bpmHoldStart;
+        if (held > 360) {
+          const stepInt = held > 1150 ? 90 : 75;
+          const delta = held > 1150 ? bpmHoldDir * 5 : bpmHoldDir;
+          if (now - bpmHoldLast >= stepInt) { bpmHoldLast = now; setBpm(cfg.bpm + delta); }
+        }
       }
-    }
 
-    if (uiScreen === 3) updateTuner(now);
+      if (uiScreen === 3) updateTuner(now);
 
-    const iv = Math.max(0.1, visNextTime - visBeatTime);
-    const phase = (running && actx)
-      ? Math.max(0, Math.min(0.999, (actx.currentTime - visBeatTime) / iv))
-      : 0;
+      const iv = Math.max(0.1, visNextTime - visBeatTime);
+      const phase = (running && actx)
+        ? Math.max(0, Math.min(0.999, (actx.currentTime - visBeatTime) / iv))
+        : 0;
 
-    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-    ctx.fillStyle = '#0a0f1c';
-    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+      ctx.fillStyle = '#0a0f1c';
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-    if (uiScreen === 0) {
-      drawTopBar();
-      drawStage(now, phase);
-      drawControls(now);
-      drawBeatDots(phase);
-    } else if (uiScreen === 1) {
-      drawTimeSigOverlay();
-    } else if (uiScreen === 2) {
-      drawSettingsOverlay();
-    } else {
-      drawTunerScreen(now);
-    }
+      if (uiScreen === 0) {
+        drawTopBar();
+        drawStage(now, phase);
+        drawControls(now);
+        drawBeatDots(phase);
+      } else if (uiScreen === 1) {
+        drawTimeSigOverlay();
+      } else if (uiScreen === 2) {
+        drawSettingsOverlay();
+      } else {
+        drawTunerScreen(now);
+      }
+    } catch (_) {}
 
     requestAnimationFrame(frame);
   }
