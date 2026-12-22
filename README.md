@@ -2,6 +2,9 @@
 
 Eigenständiges **Metronom & chromatisches Stimmgerät** für das **ELEGOO ESP-32 2,8" Touch-LCD (`LCDWiki E32R28T`) + 1100 mAh LiPo** — inklusive fertiger **Offline-PWA fürs Smartphone im Querformat** (`pwa/`) und Desktop-Simulator (`simulator.html`).
 
+**Live-App (Handy-PWA, Chrome & Safari):** **https://matzem79.github.io/elegoo-metronom/**  
+*(Über HTTPS inkl. echtem Smartphone-Mikrofon fürs Stimmgerät & offline nutzbar über „Zum Home-Bildschirm“ / „App installieren“.)*
+
 ## Features
 - **Metronom (`30–240 BPM`)**
   - **Ton an / abschaltbar (`TON` / `AUS`)**: Bei Pause oder Stummschaltung wird der `FM8002E`-Verstärker (`GPIO 4`) automatisch abgeschaltet — kein Rauschen, schont den Akku.
